@@ -4,24 +4,69 @@ import streamlit as st
 from motor import metricas
 from motor.formato import num, pct, sinal
 
-from ..componentes import barra, cabecalho, esc, faixa_temporada, guarda, html, kpi, kpis, painel, titulo
+from ..componentes import barra, cabecalho, esc, faixa_temporada, guarda, html, painel, titulo
 from ..estado import ctx
 from ..telas import TELAS, aberta
-from ..tema import INDEXADOR
 
 
-def _segmentos(partes: list[tuple[str, float, str]], total: float) -> str:
-    out = []
-    for rotulo, valor, cor in partes:
+CORES = {
+    "liquidez": ("#5AA9FF", "#042C53"), "emprestimos": ("#1D9E75", "#04342C"), "titulos": ("#5DCAA5", "#04342C"),
+    "depositos": ("#D85A30", "#4A1B0C"), "outras": ("#993C1D", "#FAECE7"), "pl": ("#7F77DD", "#EEEDFE"),
+}
+
+
+def _barra_balanco(partes: list[tuple[str, str, str, float]], total: float) -> str:
+    """partes = [(chave, rótulo, ícone, valor)]. Barra empilhada + valores alinhados embaixo."""
+    segs, subs = [], []
+    for chave, rotulo, icone, valor in partes:
         if valor <= 1e-9:
             continue
         w = valor / total * 100
-        txt = rotulo if w >= 9 else ""
-        claro = cor in ("#2B3544", "#3A4453", "#5D6878")
-        out.append(f'<div style="width:{w:.2f}%;background:{cor};padding:8px 6px;color:{"#E7EAF0" if claro else "#0B0E13"};'
-                   f'white-space:nowrap;overflow:hidden">{esc(txt)}</div>')
-    return ('<div class="m" style="display:flex;height:32px;border-radius:4px;overflow:hidden;font-size:11px;'
-            'font-weight:600">' + "".join(out) + "</div>")
+        fundo, texto = CORES[chave]
+        ic = f'<i class="ti ti-{icone}" aria-hidden="true"></i>' if icone and w >= 7 else ""
+        nome = esc(rotulo) if w >= 30 else ""
+        segs.append(f'<div class="bal-seg" style="flex:{w:.3f};background:{fundo};color:{texto}">{ic}{nome}</div>')
+        val = num(valor, 1) if w >= 6 else ""
+        subs.append(f'<div style="flex:{w:.3f};color:{fundo}">{val}</div>')
+    return f'<div class="bal-row">{"".join(segs)}</div><div class="bal-sub">{"".join(subs)}</div>'
+
+
+def _legenda(itens: list[tuple[str, str]]) -> str:
+    return '<div class="bal-leg">' + "".join(
+        f'<span><i class="d" style="background:{CORES[k][0]}"></i>{t}</span>' for k, t in itens) + "</div>"
+
+
+def balanca(b, pl0: float, t: int) -> str:
+    """Bloco principal da Visão geral: os dois lados do balanço, com títulos e legenda."""
+    liq = metricas.liquidez_imediata(b)
+    emp = sum(e.saldo for e in b.emprestimos)
+    tit = sum(x.valor for x in b.titulos)
+    nome_liq = "Caixa + interbancária" if b.interbancaria > 1e-9 else "Caixa"
+    cor_liq = "#FF8A8A" if liq < 0 else CORES["liquidez"][0]
+    ativo = _barra_balanco([("liquidez", "Caixa", "droplet", max(liq, 0)), ("emprestimos", "Empréstimos", "building-bank", emp),
+                            ("titulos", "Títulos", "file-certificate", tit)], b.ativo)
+    total_p = b.passivo + b.patrimonio
+    passivo = _barra_balanco([("depositos", "Depósitos", "receipt", b.depositos),
+                              ("outras", "Outras", "", b.outras_obrigacoes),
+                              ("pl", "PL", "users", max(b.patrimonio, 0))], total_p)
+    delta_pl = f" ({sinal(b.patrimonio - pl0, 1)} desde o início)" if t else ""
+    return f"""<div class="pn" style="border-color:#3A4658">
+    <div class="bal-tit"><b style="color:#3CC48F">Ativos</b><span class="bal-tag">o que o banco tem</span><span class="v" style="color:#3CC48F">{num(b.ativo, 1)}</span></div>
+    {ativo}
+    {_legenda([("liquidez", f'<span style="color:{cor_liq};font-weight:600">{nome_liq} = liquidez {num(liq, 1)}</span> · dá pra usar hoje, não é lucro'),
+               ("emprestimos", "Empréstimos"), ("titulos", "Títulos")])}
+    <div style="border-top:1px solid #2A3341;margin:14px 0 12px"></div>
+    <div class="bal-tit"><b style="color:#F0997B">Passivos + PL</b><span class="bal-tag">de onde veio o dinheiro</span><span class="v" style="color:#F0997B">{num(total_p, 1)}</span></div>
+    {passivo}
+    {_legenda([("depositos", f"Passivo {num(b.passivo, 1)}: o que o banco deve (depósitos {num(b.depositos, 1)} + outras {num(b.outras_obrigacoes, 1)})"),
+               ("pl", f"PL {num(b.patrimonio, 1)}: dinheiro dos sócios{delta_pl}")])}
+    <p style="margin:10px 0 0;font-size:12px;color:#9AA4B2;text-align:center">Os dois lados sempre fecham: {num(b.ativo, 1)} = {num(b.passivo, 1)} + {num(b.patrimonio, 1)}</p>
+    </div>"""
+
+
+def linha_kpi(rotulo: str, valor: str, sub: str, cor: str = "#3CC48F") -> str:
+    return (f'<div class="pn linha-kpi"><div><p class="h" style="margin:0 0 2px">{esc(rotulo)}</p>'
+            f'<div class="kpi-s" style="margin:0">{sub}</div></div><div class="kpi-v" style="color:{cor}">{valor}</div></div>')
 
 
 def pagina():
@@ -48,27 +93,17 @@ def pagina():
     pls = [s["banco"]["patrimonio"] for s in c.snaps]
     pl0 = pls[0]
     mp = metricas.margem_prevista(b)
-    itens = [
-        kpi("Ativo total", num(b.ativo, 1), "o que o banco tem e emprestou"),
-        kpi("Passivo", num(b.passivo, 1), "o que o banco deve a terceiros"),
-        kpi("Patrimônio líquido", num(b.patrimonio, 1),
-            f'<span style="color:#3CC48F">{sinal(b.patrimonio - pl0, 1)} desde o início ({num(pl0, 1)})</span>'
-            if t else "o dinheiro dos sócios"),
-    ]
+    html(balanca(b, pl0, t))
     if res:
         extra = f" · calote −{num(res['perdas_credito'])}" if res["perdas_credito"] else ""
-        itens.append(kpi(f"Lucro do T{t}", num(res["lucro"]),
-                         f"margem {num(res['margem'])} · mercado {sinal(res['resultado_mercado'])}{extra}"))
         roe = metricas.roe_12m(lucros, pls)
-        itens.append(kpi("Lucro acumulado", num(sum(lucros)),
-                         f"em {len(lucros)} tri" + (f" · ROE 12m {pct(roe, 1)}" if roe is not None else "")))
+        cor = "#3CC48F" if res["lucro"] >= 0 else "#FF8A8A"
+        html('<div class="kpis2">' + linha_kpi(f"Lucro do T{t}", num(res["lucro"]),
+             f"margem {num(res['margem'])} · mercado {sinal(res['resultado_mercado'])}{extra}", cor)
+             + linha_kpi("Lucro acumulado", num(sum(lucros)),
+                         f"em {len(lucros)} tri" + (f" · ROE 12m {pct(roe, 1)}" if roe is not None else "")) + "</div>")
     else:
-        itens.append(kpi("Lucro esperado por tri", num(mp["margem"]), f"se o CDI ficar em {pct(b.cdi, 0)}"))
-    liq = metricas.liquidez_imediata(b)
-    comp = f"caixa {num(b.caixa, 1)}" + (f" + interbancária {num(b.interbancaria, 1)}" if b.interbancaria else "")
-    itens.append(kpi("Liquidez imediata", num(liq, 1), f"{comp} · não é lucro",
-                     cor="#FF8A8A" if liq < 0 else None))
-    kpis(itens)
+        html('<div class="kpis2">' + linha_kpi("Lucro esperado por tri", num(mp["margem"]), f"se o CDI ficar em {pct(b.cdi, 0)}") + "</div>")
 
     col1, col2 = st.columns(2)
     sp = metricas.spread(b)
@@ -95,17 +130,6 @@ def pagina():
                          "border-style:dashed;background:#10141B"))
         else:
             html(painel("Limites · semáforo", '<p class="q">Em construção · entrega 3.</p>'))
-        idx = metricas.por_indexador(b)
-        a, p = idx["ativo"], idx["passivo"]
-        corpo = f"""<div style="font-size:12px;color:#9AA4B2;margin-bottom:5px">Ativo · {num(b.ativo, 1)}</div>
-        {_segmentos([(f"Pré {num(a['pre'], 1)}", a['pre'], INDEXADOR['pre'][1]), (f"CDI/Selic {num(a['cdi'], 1)}", a['cdi'], INDEXADOR['cdi'][1]),
-                     (f"IPCA {num(a['ipca'], 1)}", a['ipca'], INDEXADOR['ipca'][1]), (f"Caixa {num(a['sem'], 1)}", max(a['sem'], 0), '#5D6878')], b.ativo)}
-        <div style="font-size:12px;color:#9AA4B2;margin:12px 0 5px">Passivo + PL · {num(b.passivo + b.patrimonio, 1)}</div>
-        {_segmentos([(f"CDI {num(p['cdi'], 1)}", p['cdi'], INDEXADOR['cdi'][1]), (f"Pré {num(p['pre'], 1)}", p['pre'], INDEXADOR['pre'][1]),
-                     (f"IPCA {num(p['ipca'], 1)}", p['ipca'], INDEXADOR['ipca'][1]), ("Outras", p['sem'], '#5D6878'),
-                     (f"PL {num(p['pl'], 1)}", p['pl'], '#2B3544')], b.passivo + b.patrimonio)}
-        <p style="margin:10px 0 0;font-size:12px;color:#9AA4B2">Pré recebe taxa fixa; CDI acompanha os juros do mercado.</p>"""
-        html(painel("Quem paga o quê · por indexador", corpo))
 
     if c.encerrada:
         html(painel("Esta reunião", "<p>A temporada acabou. Veja a retrospectiva na R12.</p>"))

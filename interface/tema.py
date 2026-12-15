@@ -13,6 +13,7 @@ INDEXADOR = {"pre": ("Pré", "#F2A93B"), "cdi": ("CDI", "#5AA9FF"), "selic": ("S
 CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons-outline.min.css');
 html, body, .stApp { font-family: 'Inter', sans-serif; }
 [data-testid="stHeader"] { background: transparent; height: 0; }
 [data-testid="stMainBlockContainer"], .block-container { padding-top: 1.2rem; max-width: 1320px; }
@@ -23,6 +24,22 @@ html, body, .stApp { font-family: 'Inter', sans-serif; }
 .pn { background:#141922; border:1px solid #222A35; border-radius:6px; padding:16px; margin-bottom: 4px; }
 .h, p.h, span.h { font-size:11px !important; letter-spacing:.08em; text-transform:uppercase; color:#9AA4B2; font-weight:600; margin:0; }
 .q { color:#9AA4B2; }
+.bal-tit { display:flex; align-items:baseline; gap:8px; flex-wrap:nowrap; white-space:nowrap; margin:0 0 8px; }
+.bal-tit b { font-size:20px; font-weight:600; }
+.bal-tit .v { font-size:20px; font-weight:600; margin-left:auto; font-variant-numeric:tabular-nums; }
+.bal-tag { min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:12px; color:#C3CAD5; background:#232B37; padding:2px 9px; border-radius:999px; }
+.bal-row { display:flex; height:40px; border-radius:6px; overflow:hidden; gap:2px; }
+.bal-seg { font-size:12.5px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:5px; white-space:nowrap; overflow:hidden; min-width:0; }
+.bal-seg i { font-size:17px; }
+.bal-sub { display:flex; gap:2px; margin-top:4px; }
+.bal-sub div { font-size:11.5px; text-align:center; font-weight:600; min-width:0; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.bal-leg { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:8px; }
+.bal-leg span { font-size:12px; color:#9AA4B2; display:flex; align-items:center; gap:6px; }
+.bal-leg i.d { width:10px; height:10px; border-radius:2px; display:inline-block; }
+@media (max-width:480px) { .bal-tit b, .bal-tit .v { font-size:18px; } .bal-tag { font-size:11px; padding:2px 7px; } }
+.linha-kpi { display:flex; align-items:center; gap:12px; }
+.linha-kpi .kpi-v { margin:0; margin-left:auto; }
+.kpis2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin:12px 0; }
 .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom: 12px; }
 .kpi-v { font-size:26px; margin-top:8px; font-variant-numeric: tabular-nums; }
 .kpi-s { font-size:12px; color:#9AA4B2; margin-top:4px; }
