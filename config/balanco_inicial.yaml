@@ -1,0 +1,33 @@
+# Balanço inicial do banco fictício (R$ milhões). Aprovado no planejamento (bloco 2).
+# Taxas são hipóteses da simulação, não dados de mercado.
+caixa: 10
+interbancaria: 0
+emprestimos:
+  - id: herdados
+    nome: Carteira herdada
+    saldo: 75
+    indexador: pre
+    taxa: 0.17
+    trimestres_restantes: 12   # 3 anos, devolve 1/12 por trimestre
+    amortizacao: linear
+titulos:
+  - id: lft-herdada
+    nome: LFT herdada
+    tipo: LFT
+    valor: 15
+    vencimento: 8             # 2 anos
+    negociavel_nivel: 1
+depositos: 75
+taxa_depositos: 0.90          # 90% do CDI
+outras_obrigacoes: 5
+custo_fixo_anual: 2
+patrimonio: 20
+cdi: 0.14
+concorrencia: 0.90
+
+parametros:
+  # Saques automáticos: para cada ponto de CDI que a concorrência paga a mais,
+  # sai 0,4% dos depósitos no trimestre (10 pontos de diferença = 4%).
+  sensibilidade_saque: 0.4
+  # Taxa de referência para crédito novo pós-fixado: CDI + 3% ao ano.
+  spread_credito_novo: 0.03

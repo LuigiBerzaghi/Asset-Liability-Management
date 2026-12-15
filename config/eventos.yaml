@@ -1,0 +1,110 @@
+# Eventos da vida do banco. Chegam como pedidos da área comercial, relatórios
+# internos e notícias de mercado.
+#   tipo: dilema (chega antes da decisão) | choque (só aparece no fechamento)
+#         oportunidade | aviso
+#   proposta: operação pré-preenchida que o comitê pode votar
+#   efeito: o que o evento muda no banco no fechamento do trimestre
+eventos:
+  - id: credito-5mi
+    nivel: 0
+    tipo: dilema
+    origem: Pedido da área comercial
+    titulo: Cliente pede R$ 5 mi de crédito prefixado
+    texto: >-
+      Empresa de médio porte, cliente antigo, quer R$ 5 mi por 3 anos a 17% ao ano,
+      pagando juros e devolvendo o principal a cada trimestre. O dinheiro sairia do caixa.
+    proposta: {tipo: credito, nome: "Cliente PJ · R1", valor: 5, indexador: pre, taxa: 0.17, trimestres: 12}
+
+  - id: concorrente-100
+    nivel: 0
+    tipo: dilema
+    origem: Notícia de mercado
+    titulo: Concorrente passa a pagar 100% do CDI nos depósitos
+    texto: >-
+      Um banco concorrente começou a pagar 100% do CDI. Nós pagamos 90%.
+      Se não fizermos nada, parte dos clientes pode levar o dinheiro para lá.
+    efeito: {concorrencia_pct_cdi: 1.00}
+    proposta: {tipo: taxa_depositos, pct_cdi: 1.00}
+
+  - id: caixa-sobrando
+    nivel: 1
+    tipo: dilema
+    origem: Relatório interno
+    titulo: Caixa parado não rende nada
+    texto: >-
+      A tesouraria avisa que o caixa cresceu com os empréstimos devolvidos.
+      Dinheiro em caixa paga saques na hora, mas não rende.
+    proposta: {tipo: aplicar_interbancaria, valor: 6}
+
+  - id: calote-pequeno
+    nivel: 1
+    tipo: choque
+    origem: Relatório interno
+    titulo: Cliente da carteira herdada deixa de pagar
+    texto: Um cliente da carteira herdada quebrou. O banco perde R$ 0,30 mi.
+    efeito: {calote: 0.30, emprestimo: herdados}
+
+  - id: saque-15
+    nivel: 2
+    tipo: choque
+    origem: Relatório interno
+    titulo: 15% dos depósitos saem em um trimestre
+    texto: Com a alta de juros, clientes resgatam para aplicar em outros lugares.
+    efeito: {saque_pct: 0.15}
+
+  - id: saque-5
+    nivel: 2
+    tipo: choque
+    origem: Relatório interno
+    titulo: 5% dos depósitos saem no trimestre
+    texto: Clientes resgatam parte dos depósitos.
+    efeito: {saque_pct: 0.05}
+
+  - id: concorrente-110
+    nivel: 2
+    tipo: dilema
+    origem: Notícia de mercado
+    titulo: Concorrente passa a pagar 110% do CDI
+    texto: Um concorrente agressivo passa a pagar 110% do CDI para captar.
+    efeito: {concorrencia_pct_cdi: 1.10}
+    proposta: {tipo: taxa_depositos, pct_cdi: 1.05}
+
+  - id: calote-medio
+    nivel: 2
+    tipo: choque
+    origem: Relatório interno
+    titulo: Calote de R$ 0,60 mi na carteira
+    texto: Um cliente maior deixa de pagar.
+    efeito: {calote: 0.60}
+
+  - id: credito-grande-longo
+    nivel: 3
+    tipo: dilema
+    origem: Pedido da área comercial
+    titulo: Cliente pede R$ 10 mi prefixado por 5 anos
+    texto: Crédito grande e longo, a 19,5% ao ano, com parcelas trimestrais.
+    proposta: {tipo: credito, nome: "Cliente PJ · R7", valor: 10, indexador: pre, taxa: 0.195, trimestres: 20}
+
+  - id: cdb-ipca
+    nivel: 3
+    tipo: oportunidade
+    origem: Pedido da área comercial
+    titulo: Investidores querem aplicar R$ 10 mi em CDB IPCA+ de 3 anos
+    texto: O banco captaria pagando IPCA + 6% ao ano por 3 anos.
+    proposta: {tipo: captar_cdb_ipca, valor: 10, taxa_real: 0.06, trimestres: 12}
+
+  - id: credito-8mi
+    nivel: 4
+    tipo: dilema
+    origem: Pedido da área comercial
+    titulo: Cliente pede R$ 8 mi prefixado por 4 anos
+    texto: Construtora de médio porte quer travar 19% ao ano antes de os juros caírem.
+    proposta: {tipo: credito, nome: "Cliente PJ · R9", valor: 8, indexador: pre, taxa: 0.19, trimestres: 16}
+
+  - id: choque-final
+    nivel: 4
+    tipo: choque
+    origem: Notícia de mercado
+    titulo: Boato sobre o banco provoca saques
+    texto: Um boato nas redes faz 10% dos depósitos saírem em poucos dias.
+    efeito: {saque_pct: 0.10}

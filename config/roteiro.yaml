@@ -1,0 +1,118 @@
+# Roteiro fictício da temporada 1 (trilha aprovada em 08/12/2026).
+# Cada reunião = 1 trimestre do banco. Nada daqui aparece para a turma antes da hora:
+# o CDI do trimestre e os choques só são revelados no fechamento.
+reunioes:
+  - numero: 1
+    nivel: 0
+    aula: "O que é um banco: ativo, passivo, patrimônio e spread"
+    cdi: 0.14
+    copom: "Selic mantida em 14%"
+    focus: {texto: "Mercado espera juros estáveis", cdi_esperado: 0.14}
+    dilemas: [credito-5mi]
+    choques: []
+
+  - numero: 2
+    nivel: 0
+    aula: "Prazos, indexadores e a carteira que amortiza"
+    cdi: 0.14
+    copom: "Selic mantida em 14%"
+    focus: {texto: "Mercado espera juros estáveis", cdi_esperado: 0.14}
+    dilemas: [concorrente-100]
+    choques: []
+
+  - numero: 3
+    nivel: 1
+    aula: "Selic, CDI, Copom, inflação e Focus"
+    abertura: "Temos caixa parado que não rende nada. O que dá para fazer com ele?"
+    cdi: 0.14
+    copom: "Selic mantida em 14%"
+    focus: {texto: "Mercado começa a apontar alta de juros", cdi_esperado: 0.14}
+    dilemas: [caixa-sobrando]
+    choques: []
+
+  - numero: 4
+    nivel: 1
+    aula: "Cardápio dos 4 títulos: LFT, LTN, NTN-F e NTN-B"
+    cdi: 0.145
+    copom: "Copom sobe a Selic em 0,5 ponto, para 14,5%"
+    focus: {texto: "Mercado espera alta de 0,5 ponto", cdi_esperado: 0.145}
+    dilemas: []
+    choques: [calote-pequeno]
+    dor: true
+    pergunta: "O que a gente precisaria ter para a alta de juros não comer a margem?"
+
+  - numero: 5
+    nivel: 2
+    aula: "Descasamento de indexador e prazo; limites e painel de risco"
+    abertura: "Na R4 a margem caiu porque o custo dos depósitos subiu e os empréstimos não."
+    cdi: 0.155
+    copom: "Copom sobe a Selic em 1 ponto, para 15,5%"
+    focus: {texto: "Mercado espera alta de 0,5 ponto", cdi_esperado: 0.145}
+    dilemas: []
+    choques: [saque-15]
+
+  - numero: 6
+    nivel: 2
+    aula: "Risco de liquidez e corrida bancária"
+    cdi: 0.165
+    copom: "Copom sobe a Selic em 1 ponto, para 16,5%"
+    focus: {texto: "Mercado espera mais altas", cdi_esperado: 0.165}
+    dilemas: [concorrente-110]
+    choques: [saque-5]
+
+  - numero: 7
+    nivel: 3
+    aula: "Prefixado, marcação a mercado e curva de juros"
+    abertura: "Um cliente quer crédito prefixado longo. Quanto vale esse crédito se os juros mudarem?"
+    cdi: 0.17
+    copom: "Copom sobe a Selic em 0,5 ponto, para 17%"
+    focus: {texto: "Mercado indica fim do ciclo de alta", cdi_esperado: 0.17}
+    dilemas: [credito-grande-longo]
+    choques: []
+
+  - numero: 8
+    nivel: 3
+    aula: "Inflação, juro real e NTN-B; o caso do Silicon Valley Bank"
+    cdi: 0.17
+    copom: "Selic mantida em 17%; juros longos caem"
+    focus: {texto: "Mercado aposta em cortes à frente", cdi_esperado: 0.17}
+    dilemas: [cdb-ipca]
+    choques: []
+
+  - numero: 9
+    nivel: 4
+    aula: "Hedge e DI futuro"
+    abertura: "Se os juros longos subirem 1 ponto, a carteira prefixada perde valor. Como proteger sem vender?"
+    cdi: 0.17
+    copom: "Selic mantida em 17%; a inflação surpreende e os juros longos sobem"
+    focus: {texto: "Mercado espera cortes até o fim do ano", cdi_esperado: 0.17}
+    dilemas: [credito-8mi]
+    choques: []
+    sorteio: [saque-5, calote-medio]
+
+  - numero: 10
+    nivel: 4
+    aula: "Comparar formas de proteção: CDB pré, DI futuro e venda de títulos"
+    cdi: 0.165
+    copom: "Primeiro corte: Selic cai 0,5 ponto, para 16,5%"
+    focus: {texto: "Mercado espera o primeiro corte", cdi_esperado: 0.165}
+    dilemas: [concorrente-110]
+    choques: []
+
+  - numero: 11
+    nivel: 4
+    aula: "O banco como um todo: todos os cargos funcionando"
+    cdi: 0.155
+    copom: "Copom corta 1 ponto, para 15,5%"
+    focus: {texto: "Mercado espera cortes", cdi_esperado: 0.16}
+    dilemas: []
+    choques: [choque-final]
+
+  - numero: 12
+    nivel: 4
+    aula: "Retrospectiva: as decisões revistas com as 5 perguntas"
+    cdi: 0.15
+    copom: "Copom corta 0,5 ponto, para 15%"
+    focus: {texto: "Mercado espera cortes", cdi_esperado: 0.15}
+    dilemas: []
+    choques: []

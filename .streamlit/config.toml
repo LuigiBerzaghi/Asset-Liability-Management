@@ -1,0 +1,19 @@
+[theme]
+base = "dark"
+primaryColor = "#F2A93B"
+backgroundColor = "#0B0E13"
+secondaryBackgroundColor = "#141922"
+textColor = "#E7EAF0"
+borderColor = "#222A35"
+baseRadius = "small"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+
+[theme.sidebar]
+backgroundColor = "#0F131A"
+secondaryBackgroundColor = "#141922"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
