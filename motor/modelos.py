@@ -56,6 +56,7 @@ class Banco:
     patrimonio: float
     cdi: float  # CDI do último trimestre
     concorrencia: float = 0.90  # fração do CDI paga pela concorrência
+    emergencia: float = 0.0  # linha de emergência (empréstimo caro tomado quando o caixa fica negativo)
 
     # ---- totais ----
     @property
@@ -72,7 +73,7 @@ class Banco:
 
     @property
     def passivo(self) -> float:
-        return self.depositos + self.outras_obrigacoes
+        return self.depositos + self.outras_obrigacoes + self.emergencia
 
     def copia(self) -> "Banco":
         return copy.deepcopy(self)
@@ -103,6 +104,8 @@ class ResultadoTrimestre:
     vencimentos_titulos: float = 0.0
     saques: float = 0.0
     saques_pct: float = 0.0
+    emergencia_tomada: float = 0.0
+    emergencia_devolvida: float = 0.0
     alertas: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -110,4 +113,5 @@ class ResultadoTrimestre:
 
     @classmethod
     def from_dict(cls, d: dict) -> "ResultadoTrimestre":
-        return cls(**d)
+        campos = cls.__dataclass_fields__
+        return cls(**{k: v for k, v in d.items() if k in campos})

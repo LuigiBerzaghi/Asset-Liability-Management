@@ -26,8 +26,10 @@ def reuniao_vazia(n: int) -> dict:
     }
 
 
-def reuniao_atual(arm: Armazenamento) -> dict:
-    n = arm.ultimo()["trimestre"] + 1
+def reuniao_atual(arm: Armazenamento, n: int | None = None) -> dict:
+    """Documento da reunião n (cria vazio se não existir). Sem n, usa o trimestre seguinte ao último fechado."""
+    if n is None:
+        n = arm.ultimo()["trimestre"] + 1
     st = arm.reuniao()
     if not st or st.get("reuniao") != n:
         st = reuniao_vazia(n)
@@ -74,9 +76,9 @@ def aprovada(p: dict) -> bool:
 
 def _eventos_e_efeitos(cfg: Config, n: int, sorteado: str | None, concorrencia: float):
     r = cfg.reuniao(n)
-    dilemas = [cfg.eventos[e] for e in r.get("dilemas", [])]
+    dilemas = [cfg.eventos[e] for e in r.get("dilemas", []) if e in cfg.eventos]
     choque_ids = list(r.get("choques", [])) + ([sorteado] if sorteado else [])
-    choques = [cfg.eventos[e] for e in choque_ids]
+    choques = [cfg.eventos[e] for e in choque_ids if e in cfg.eventos]
     choques_motor = []
     for ev in dilemas + choques:
         ef = ev.get("efeito") or {}
@@ -148,6 +150,7 @@ def fechar(cfg: Config, arm: Armazenamento, st: dict) -> dict:
         "eventos": [e["id"] for e in dilemas] + choque_ids,
         "cdi": r["cdi"], "cdi_anterior": banco.cdi, "focus": r.get("focus"), "copom": r.get("copom"),
         "nivel": r.get("nivel", 0), "presentes": st.get("presentes", []),
+        "aula": r.get("aula"), "data": r.get("data"), "notas": st.get("notas", {}),
     }
     arm.salvar_trimestre(n, snap)
     arm.limpar_reuniao()

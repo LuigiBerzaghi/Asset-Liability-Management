@@ -8,13 +8,18 @@ Ordem de um trimestre:
 5. depósitos acumulam juros no saldo (como um CDB);
 6. custos fixos saem do caixa;
 7. saques e calotes do trimestre;
-8. lucro = margem financeira + resultado de mercado − perdas de crédito.
+8. lucro = margem financeira + resultado de mercado − perdas de crédito;
+9. se o caixa ficar negativo, o banco resgata a interbancária e, se ainda faltar,
+   toma a linha de emergência (CDI + 4% a.a.), que paga juros e é devolvida
+   automaticamente quando sobra caixa acima de 5% dos depósitos.
 """
 from __future__ import annotations
 
 from .modelos import Banco, Emprestimo, ResultadoTrimestre
 
 TOLERANCIA = 1e-6
+SPREAD_EMERGENCIA = 0.04  # hipótese: linha de emergência custa CDI + 4% a.a.
+FOLGA_DEVOLUCAO = 0.05  # devolve a linha só com o caixa que passar de 5% dos depósitos
 OPERACOES_SUPORTADAS = {"credito", "taxa_depositos", "aplicar_interbancaria", "resgatar_interbancaria"}
 
 
@@ -123,6 +128,12 @@ def rodar_trimestre(
         res.receitas["interbancaria"] = juros
         b.interbancaria += juros
 
+    # linha de emergência: juros pagos em caixa
+    if b.emergencia > TOLERANCIA:
+        juros = b.emergencia * (cdi + SPREAD_EMERGENCIA) / 4
+        res.despesas["emergencia"] = juros
+        b.caixa -= juros
+
     # depósitos acumulam juros no saldo
     juros_dep = b.depositos * b.taxa_depositos * cdi / 4
     res.despesas["depositos"] = juros_dep
@@ -157,16 +168,32 @@ def rodar_trimestre(
         alvo.saldo -= perda
         res.perdas_credito += perda
 
+    # caixa negativo: resgata a interbancária e, se faltar, toma a linha de emergência
+    if b.caixa < -TOLERANCIA and b.interbancaria > TOLERANCIA:
+        resgate = min(-b.caixa, b.interbancaria)
+        b.interbancaria -= resgate
+        b.caixa += resgate
+        res.alertas.append(f"Faltou caixa: o banco resgatou {resgate:.2f} da aplicação interbancária.")
+    if b.caixa < -TOLERANCIA:
+        tomado = -b.caixa
+        b.emergencia += tomado
+        b.caixa = 0.0
+        res.emergencia_tomada = tomado
+        res.alertas.append(f"Faltou caixa: o banco tomou {tomado:.2f} na linha de emergência (CDI + 4% a.a.).")
+    elif b.emergencia > TOLERANCIA:
+        sobra = b.caixa - FOLGA_DEVOLUCAO * b.depositos
+        if sobra > TOLERANCIA:
+            pago = min(sobra, b.emergencia)
+            b.emergencia -= pago
+            b.caixa -= pago
+            res.emergencia_devolvida = pago
+
     res.margem = sum(res.receitas.values()) - sum(res.despesas.values()) - res.custos
     res.lucro = res.margem + res.resultado_mercado - res.perdas_credito
     b.patrimonio += res.lucro
     b.trimestre = t
     b.cdi = cdi
 
-    if b.caixa < -TOLERANCIA:
-        res.alertas.append(
-            f"Caixa negativo em {b.caixa:.2f}: o banco precisaria de empréstimo de emergência."
-        )
     diferenca = checar_identidade(b)
     if abs(diferenca) > 1e-6:
         raise AssertionError(f"Balanço não fecha: diferença de {diferenca:.8f}")

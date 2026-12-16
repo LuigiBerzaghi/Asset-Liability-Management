@@ -10,7 +10,7 @@ def por_indexador(b: Banco) -> dict:
     cdi = sum(e.saldo for e in b.emprestimos if e.indexador == "cdi") + b.total_titulos + b.interbancaria
     return {
         "ativo": {"pre": pre, "cdi": cdi, "ipca": 0.0, "sem": b.caixa},
-        "passivo": {"cdi": b.depositos, "pre": 0.0, "ipca": 0.0, "sem": b.outras_obrigacoes, "pl": b.patrimonio},
+        "passivo": {"cdi": b.depositos + b.emergencia, "pre": 0.0, "ipca": 0.0, "sem": b.outras_obrigacoes, "pl": b.patrimonio},
     }
 
 
@@ -27,6 +27,9 @@ def margem_prevista(b: Banco, cdi: float | None = None) -> dict:
     if b.interbancaria > 0:
         receitas["interbancaria"] = b.interbancaria * cdi / 4
     despesas = {"depositos": b.depositos * b.taxa_depositos * cdi / 4}
+    if b.emergencia > 0:
+        from .simulacao import SPREAD_EMERGENCIA
+        despesas["emergencia"] = b.emergencia * (cdi + SPREAD_EMERGENCIA) / 4
     custos = b.custo_fixo_anual / 4
     margem = sum(receitas.values()) - sum(despesas.values()) - custos
     return {"receitas": receitas, "despesas": despesas, "custos": custos, "margem": margem}

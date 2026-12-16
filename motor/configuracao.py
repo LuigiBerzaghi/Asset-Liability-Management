@@ -28,6 +28,8 @@ class Config:
     eventos: dict[str, dict]
     avisos: list[str] = field(default_factory=list)
     erros: list[str] = field(default_factory=list)
+    eventos_base: dict[str, dict] = field(default_factory=dict)  # só os de eventos.yaml
+    versao_roteiro: int = 0  # 0 = roteiro.yaml; 1, 2, ... = versões editadas no app
 
     def reuniao(self, n: int) -> dict | None:
         return next((r for r in self.reunioes if r["numero"] == n), None)
@@ -48,12 +50,14 @@ def carregar(pasta: Path | str = PASTA_PADRAO) -> Config:
         reunioes=rot.get("reunioes", []),
         eventos={e["id"]: e for e in evs.get("eventos", [])},
     )
+    cfg.eventos_base = dict(cfg.eventos)
     conferir(cfg)
     return cfg
 
 
 def conferir(cfg: Config) -> None:
     """Preenche cfg.erros (impedem jogar) e cfg.avisos (só atenção)."""
+    cfg.erros, cfg.avisos = [], []
     try:
         b = cfg.banco_inicial()
         dif = b.ativo - (b.passivo + b.patrimonio)
@@ -61,31 +65,57 @@ def conferir(cfg: Config) -> None:
             cfg.erros.append(f"Balanço inicial não fecha: ativo − passivo − PL = {dif:.2f}")
     except Exception as e:  # noqa: BLE001
         cfg.erros.append(f"Balanço inicial inválido: {e}")
+    erros, avisos = conferir_reunioes(cfg.reunioes, cfg.eventos)
+    cfg.erros += erros
+    cfg.avisos += avisos
 
-    numeros = [r.get("numero") for r in cfg.reunioes]
+
+def conferir_reunioes(reunioes: list[dict], eventos: dict[str, dict]) -> tuple[list[str], list[str]]:
+    """Confere um roteiro (do arquivo ou editado no app). Devolve (erros, avisos)."""
+    erros, avisos = [], []
+    numeros = [r.get("numero") for r in reunioes]
     if numeros != list(range(1, len(numeros) + 1)):
-        cfg.erros.append("As reuniões do roteiro precisam ser numeradas 1, 2, 3...")
+        erros.append("As reuniões do roteiro precisam ser numeradas 1, 2, 3...")
+    if not reunioes:
+        erros.append("O roteiro não tem nenhuma reunião.")
     nivel_anterior = 0
-    for r in cfg.reunioes:
+    for r in reunioes:
         n = r.get("numero")
-        if r.get("nivel", 0) < nivel_anterior:
-            cfg.avisos.append(f"R{n}: o nível volta para trás ({r['nivel']} < {nivel_anterior}).")
-        nivel_anterior = r.get("nivel", 0)
-        if "cdi" not in r:
-            cfg.erros.append(f"R{n}: falta o CDI do trimestre.")
+        nivel = r.get("nivel", 0)
+        if nivel < nivel_anterior:
+            avisos.append(f"R{n}: o nível volta para trás ({nivel} < {nivel_anterior}).")
+        elif nivel > nivel_anterior + 1:
+            avisos.append(f"R{n}: pula do nível {nivel_anterior} para o {nivel}; a turma recebe dois níveis de uma vez.")
+        nivel_anterior = max(nivel_anterior, nivel)
+        if not str(r.get("aula") or "").strip():
+            erros.append(f"R{n}: falta a aula.")
+        cdi = r.get("cdi")
+        if cdi is None:
+            erros.append(f"R{n}: falta o CDI do trimestre.")
+        elif not 0 < float(cdi) < 1:
+            erros.append(f"R{n}: CDI de {cdi} fora do razoável (use fração, ex.: 0.145 para 14,5%).")
         for eid in r.get("dilemas", []) + r.get("choques", []) + r.get("sorteio", []):
-            ev = cfg.eventos.get(eid)
+            ev = eventos.get(eid)
             if ev is None:
-                cfg.erros.append(f"R{n}: o evento '{eid}' não existe em eventos.yaml.")
-            elif ev.get("nivel", 0) > r.get("nivel", 0):
-                cfg.avisos.append(f"R{n}: o evento '{eid}' é do nível {ev['nivel']}, acima do nível da reunião.")
+                erros.append(f"R{n}: o evento '{eid}' não existe.")
+                continue
+            if ev.get("nivel", 0) > nivel:
+                avisos.append(f"R{n}: o evento '{ev.get('titulo', eid)}' é do nível {ev['nivel']}, acima do nível da reunião.")
+            prop = ev.get("proposta") or {}
+            nv_op = NIVEL_OPERACAO.get(prop.get("tipo"), 0)
+            if prop and nv_op > nivel:
+                avisos.append(f"R{n}: '{ev.get('titulo', eid)}' propõe uma operação do nível {nv_op}, que a turma ainda não tem.")
 
-    for eid, ev in cfg.eventos.items():
+    usados = {e for r in reunioes for e in r.get("dilemas", []) + r.get("choques", []) + r.get("sorteio", [])}
+    for eid, ev in eventos.items():
+        if eid not in usados:
+            continue
         if "nivel" not in ev:
-            cfg.avisos.append(f"O evento '{eid}' não tem nível definido.")
+            avisos.append(f"O evento '{eid}' não tem nível definido.")
         prop = ev.get("proposta")
         if prop and prop.get("tipo") not in OPERACOES_SUPORTADAS:
             nivel = NIVEL_OPERACAO.get(prop.get("tipo"), "?")
-            cfg.avisos.append(
-                f"O evento '{eid}' propõe '{prop.get('tipo')}', que só entra no motor no nível {nivel}."
+            avisos.append(
+                f"O evento '{ev.get('titulo', eid)}' propõe '{prop.get('tipo')}', que só entra no motor no nível {nivel}."
             )
+    return erros, avisos

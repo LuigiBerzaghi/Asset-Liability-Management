@@ -37,9 +37,13 @@ def ativo(b: Banco, nivel: int) -> list[dict]:
 
 
 def passivo(b: Banco) -> list[dict]:
-    return [
+    linhas = [
         {"id": "depositos", "nome": "Depósitos", "valor": b.depositos, "idx": "cdi",
          "rem": f"{num(b.taxa_depositos * 100, 0)}% do CDI", "prazo": "resgate a qualquer momento"},
         {"id": "outras", "nome": "Outras obrigações", "valor": b.outras_obrigacoes, "idx": "sem",
          "rem": f"custo fixo de {num(b.custo_fixo_anual, 1)}/ano", "prazo": "—"},
     ]
+    if b.emergencia > 1e-9:
+        linhas.append({"id": "emergencia", "nome": "Linha de emergência", "valor": b.emergencia, "idx": "cdi",
+                       "rem": "CDI + 4% a.a.", "prazo": "devolvida quando sobra caixa"})
+    return linhas
