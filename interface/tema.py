@@ -53,6 +53,9 @@ html, body, .stApp { font-family: 'Inter', sans-serif; }
 .barra { height:8px; background:#1E2530; border-radius:4px; position:relative; }
 .faixa { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:4px; font-size:11px; text-align:center; }
 .faixa div { border-radius:3px; padding:6px 0; }
+@media (max-width:640px) { .faixa { gap:2px; font-size:10px; } .faixa .f2 { display:none; } .faixa div { padding:7px 0; } }
+[class*="st-key-bt_grande"] button { min-height:56px; }
+[class*="st-key-bt_grande"] button p { font-size:16px !important; font-weight:600; }
 .topo { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 26px; font-size:12px; }
 .alerta { background:#2A1416; border:1px solid #7A2E34; border-radius:6px; padding:12px 16px; color:#FFB4B4; font-weight:600; }
 .destaque { background:#17140E; border:1px solid #4A3A1C; border-radius:6px; padding:16px; }

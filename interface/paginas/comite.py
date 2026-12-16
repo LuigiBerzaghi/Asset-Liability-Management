@@ -3,13 +3,12 @@ from datetime import datetime, timezone
 
 import streamlit as st
 
-from motor import metricas, rodada
+from motor import metricas, rodada, temporada
 from motor.formato import num, sinal
 from motor.simulacao import OPERACOES_SUPORTADAS
 
 from .. import navegacao
-from ..componentes import chip, esc, guarda, html, painel, tabela, titulo
-from ..componentes import cabecalho
+from ..componentes import acao, aviso_pendente, cabecalho, chip, esc, guarda, html, painel, tabela, titulo
 from ..estado import ctx
 
 # R1 a R4: sem cargos, guiada pelas 5 perguntas para o grupo todo
@@ -100,6 +99,7 @@ def _etapa(c, tipo: str) -> None:
                             f'<span class="q">aconteceu:</span> {esc(d["aconteceu"])}</div>' for d in decs) or "<p class='q'>Nenhuma decisão na reunião anterior.</p>"
             html(painel(f"Revisão da R{c.trimestre} · quem lembra o que decidimos e por quê?", corpo))
         html(painel("Aula de hoje", f'<p style="margin:0;font-size:16px">{esc(rot["aula"])}</p>'))
+        _novidade(c)
     elif tipo == "cenario":
         txt = f"CDI em {num(b.cdi * 100)}% no último trimestre."
         if c.nivel >= 1 and rot.get("focus"):
@@ -167,8 +167,47 @@ def _etapa(c, tipo: str) -> None:
             return
         st.caption("O CDI real do trimestre e os choques só aparecem agora.")
         if st.button(f"Revelar e rodar o T{c.n}", type="primary"):
-            rodada.fechar(c.cfg, c.arm, c.reuniao)
-            st.switch_page(navegacao.pagina("fechamento"))
+            if acao(temporada.fechar, c.cfg, c.arm, versao=c.versao):
+                st.switch_page(navegacao.pagina("fechamento"))
+
+
+def _novidade(c) -> None:
+    """Pergunta-gatilho e o botão de liberar o nível novo (só nas reuniões que abrem nível)."""
+    nov = temporada.novidade(c.cfg.reunioes, c.n)
+    if c.rot.get("pergunta"):
+        html(painel("A pergunta", f'<p style="margin:0;font-size:20px;font-weight:600;line-height:1.35">{esc(c.rot["pergunta"])}</p>'))
+    if not nov:
+        return
+    if c.est.get("novidade_liberada"):
+        itens = "".join(f"<li>{esc(o)}</li>" for o in nov["operacoes"]) or "<li>telas novas no menu</li>"
+        html(f"""<div class="pn" style="border-color:#1F4A3A;background:#0F1C17"><p class="h" style="color:#3CC48F">Novo no cardápio · nível {nov['ate']}</p>
+        <ul style="margin:8px 0 0;padding-left:18px;font-size:16px;line-height:1.7">{itens}</ul></div>""")
+    elif c.diretor:
+        st.caption("Depois da dor e da pergunta:")
+        if st.button("Liberar a novidade de hoje", type="primary"):
+            if acao(temporada.liberar, c.cfg, c.arm, versao=c.versao):
+                st.rerun()
+
+
+def _fora_da_reuniao(c) -> bool:
+    """Telas do comitê quando a reunião ainda não começou ou já terminou. Devolve True se tratou."""
+    if c.fase == "pronta":
+        titulo(f"Comitê da semana · R{c.n}", "A reunião ainda não começou")
+        html(painel("Pronta", f'<p style="margin:0;font-size:16px">A R{c.n} está preparada. A pauta, o cronômetro e os eventos aparecem quando o diretor começar.</p>'))
+        if c.diretor and st.button(f"Começar a R{c.n}", type="primary"):
+            if acao(temporada.comecar, c.cfg, c.arm, versao=c.versao):
+                st.rerun()
+        return True
+    if c.fase == "fechada":
+        titulo(f"Comitê da semana · R{c.n}", "Reunião encerrada")
+        html(painel("Encerrada", f'<p style="margin:0;font-size:16px">O trimestre da R{c.n} já rodou. '
+                    "O resultado está no Fechamento; a próxima reunião se prepara no Painel do diretor.</p>"))
+        a, b = st.columns(2)
+        a.page_link(navegacao.pagina("fechamento"), label="Ver o fechamento", icon=":material/insights:")
+        if c.diretor:
+            b.page_link(navegacao.pagina("diretor"), label="Ir para o Painel do diretor", icon=":material/dashboard:")
+        return True
+    return False
 
 
 def pagina():
@@ -176,8 +215,11 @@ def pagina():
     cabecalho(c)
     if not guarda(c, "comite"):
         return
+    aviso_pendente()
     if c.encerrada:
         titulo("Comitê da semana", "A temporada acabou.")
+        return
+    if _fora_da_reuniao(c):
         return
     pauta = PAUTA_CARGOS if c.nivel >= 2 else PAUTA_GRUPO
     st_ = c.reuniao

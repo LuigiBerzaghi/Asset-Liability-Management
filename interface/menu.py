@@ -27,7 +27,8 @@ def desenhar(c: Ctx, paginas: dict) -> None:
                 st.page_link(paginas[tela.chave], label=f"{tela.titulo} · {reuniao_que_abre(tela, c.cfg)}",
                              icon=":material/lock:")
         salvo = f"fechamento T{c.trimestre}" if c.trimestre else "abertura"
-        proximo = f"T{c.n}" if not c.encerrada else "—"
+        fase = "—" if c.encerrada else f"R{c.n} · " + {"pronta": "pronta", "andamento": "ao vivo", "fechada": "encerrada"}[c.fase]
+        onde = "ensaio (nada é salvo)" if c.ensaio else ("online" if c.online else "neste servidor")
         html(f"""<div style="border-top:1px solid #222A35;margin-top:16px;padding:12px 6px 0;font-size:12px;color:#9AA4B2;line-height:1.8">
-        Estado salvo: <span class="m" style="color:#E7EAF0">{salvo}</span><br>
-        Próximo fechamento: <span class="m" style="color:#E7EAF0">{proximo}</span></div>""")
+        Reunião: <span class="m" style="color:#E7EAF0">{fase}</span><br>
+        Estado salvo: <span class="m" style="color:#E7EAF0">{salvo}</span> · {onde}</div>""")

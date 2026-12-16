@@ -1,17 +1,19 @@
 """L1 · Visão geral."""
 import streamlit as st
 
-from motor import metricas
+from motor import metricas, temporada
 from motor.formato import num, pct, sinal
 
 from ..componentes import barra, cabecalho, esc, faixa_temporada, guarda, html, painel, titulo
-from ..estado import ctx
-from ..telas import TELAS, aberta
+from .. import navegacao
+from ..estado import data_br, ctx
+from ..telas import POR_CHAVE, TELAS, reuniao_que_abre
 
 
 CORES = {
     "liquidez": ("#5AA9FF", "#042C53"), "emprestimos": ("#1D9E75", "#04342C"), "titulos": ("#5DCAA5", "#04342C"),
     "depositos": ("#D85A30", "#4A1B0C"), "outras": ("#993C1D", "#FAECE7"), "pl": ("#7F77DD", "#EEEDFE"),
+    "emergencia": ("#FF8A8A", "#3B0B0B"),
 }
 
 
@@ -48,6 +50,7 @@ def balanca(b, pl0: float, t: int) -> str:
     total_p = b.passivo + b.patrimonio
     passivo = _barra_balanco([("depositos", "Depósitos", "receipt", b.depositos),
                               ("outras", "Outras", "", b.outras_obrigacoes),
+                              ("emergencia", "Emergência", "alert-triangle", b.emergencia),
                               ("pl", "PL", "users", max(b.patrimonio, 0))], total_p)
     delta_pl = f" ({sinal(b.patrimonio - pl0, 1)} desde o início)" if t else ""
     return f"""<div class="pn" style="border-color:#3A4658">
@@ -59,7 +62,8 @@ def balanca(b, pl0: float, t: int) -> str:
     <div class="bal-tit"><b style="color:#F0997B">Passivos + PL</b><span class="bal-tag">de onde veio o dinheiro</span><span class="v" style="color:#F0997B">{num(total_p, 1)}</span></div>
     {passivo}
     {_legenda([("depositos", f"Passivo {num(b.passivo, 1)}: o que o banco deve (depósitos {num(b.depositos, 1)} + outras {num(b.outras_obrigacoes, 1)})"),
-               ("pl", f"PL {num(b.patrimonio, 1)}: dinheiro dos sócios{delta_pl}")])}
+               ("pl", f"PL {num(b.patrimonio, 1)}: dinheiro dos sócios{delta_pl}")]
+              + ([("emergencia", f"Linha de emergência {num(b.emergencia, 1)}: faltou caixa, custa CDI + 4%")] if b.emergencia > 1e-9 else []))}
     <p style="margin:10px 0 0;font-size:12px;color:#9AA4B2;text-align:center">Os dois lados sempre fecham: {num(b.ativo, 1)} = {num(b.passivo, 1)} + {num(b.patrimonio, 1)}</p>
     </div>"""
 
@@ -126,20 +130,35 @@ def pagina():
     with col2:
         if c.nivel < 2:
             html(painel("Limites · semáforo", """<div style="display:flex;gap:12px;align-items:center;color:#9AA4B2;padding:20px 0">
-            <span style="font-size:13px;line-height:1.5">Os limites de risco (LCR, ΔEVE, ΔNII e alavancagem) aparecem na R5, junto com as telas de Liquidez e Risco.</span></div>""",
+            <span style="font-size:13px;line-height:1.5">Os limites de risco (LCR, ΔEVE, ΔNII e alavancagem) aparecem na {quando}, junto com as telas de Liquidez e Risco.</span></div>""".replace("{quando}", reuniao_que_abre(POR_CHAVE["liquidez"], c.cfg)),
                          "border-style:dashed;background:#10141B"))
         else:
             html(painel("Limites · semáforo", '<p class="q">Em construção · entrega 3.</p>'))
 
     if c.encerrada:
-        html(painel("Esta reunião", "<p>A temporada acabou. Veja a retrospectiva na R12.</p>"))
+        html(painel("Temporada", "<p>A temporada acabou. As fichas e o histórico guardam tudo o que aconteceu.</p>"))
         return
-    anterior = c.cfg.reuniao(c.n - 1)
-    novas = [tl.titulo for tl in TELAS
-             if anterior and aberta(tl, c.nivel, c.n) and not aberta(tl, anterior["nivel"], c.n - 1)]
-    dilemas = [c.cfg.eventos[e]["titulo"] for e in c.rot.get("dilemas", [])]
+    if c.fase == "pronta":
+        data = data_br(c.rot.get("data"))
+        corpo = (f'<p style="margin:0;font-size:18px;font-weight:600">R{c.n}{" · " + esc(data) if data else ""}</p>'
+                 f'<p style="margin:6px 0 0;color:#C3CAD5;font-size:13px">'
+                 + (f"Perdeu a R{c.n - 1}? A ficha dela está em Fichas das reuniões." if c.n > 1 else "A temporada começa na R1.")
+                 + "</p>")
+        html(painel("Próxima reunião", corpo))
+        if c.n > 1:
+            st.page_link(navegacao.pagina("fichas"), label=f"Ler a ficha da R{c.n - 1}", icon=":material/description:")
+        return
+    if c.fase == "fechada":
+        html(painel(f"R{c.n} encerrada", f'<p style="margin:0;color:#C3CAD5;font-size:13px">O trimestre rodou. O que aconteceu está no Fechamento do T{c.n}.</p>'))
+        st.page_link(navegacao.pagina("fechamento"), label=f"Ver o fechamento do T{c.n}", icon=":material/insights:")
+        return
+    nov = temporada.novidade(c.cfg.reunioes, c.n) if c.est.get("novidade_liberada") else None
+    novas = []
+    if nov:
+        novas = [tl.titulo for tl in TELAS if tl.nivel is not None and nov["de"] < tl.nivel <= nov["ate"]] + nov["operacoes"]
+    dilemas = [c.cfg.eventos[e]["titulo"] for e in c.rot.get("dilemas", []) if e in c.cfg.eventos]
     corpo = f"""<div style="display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.45">
     <div><span class="h" style="color:#5AA9FF">Aula</span><div>{esc(c.rot['aula'])}</div></div>
     {''.join(f'<div><span class="h" style="color:#F2A93B">Evento</span><div>{esc(d)}</div></div>' for d in dilemas)}
     {f'<div><span class="h" style="color:#3CC48F">Liberado hoje</span><div>{esc(", ".join(novas))}</div></div>' if novas else ''}</div>"""
-    html(painel(f"Esta reunião · R{c.n}", corpo))
+    html(painel(f"Esta reunião · R{c.n} · ao vivo", corpo))

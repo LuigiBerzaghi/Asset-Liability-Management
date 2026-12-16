@@ -52,7 +52,11 @@ def pagina():
         return
     titulo("Eventos", "O que chegou para o banco decidir · pedidos da área comercial, relatórios internos e notícias",
            f'<span class="m">R{c.n}</span>' if not c.encerrada else "")
-    if not c.encerrada:
+    if not c.encerrada and c.fase == "pronta" and not c.diretor:
+        html(painel(f"R{c.n}", "<p style='margin:0;color:#C3CAD5'>Os eventos desta reunião aparecem quando ela começar.</p>"))
+    elif not c.encerrada and c.fase == "fechada":
+        html(painel(f"R{c.n} encerrada", "<p style='margin:0;color:#C3CAD5'>Os eventos do trimestre estão revelados abaixo e no Fechamento.</p>"))
+    if not c.encerrada and (c.fase == "andamento" or (c.fase == "pronta" and c.diretor)):
         b = c.banco
         itens = [c.cfg.eventos[e] for e in c.rot.get("dilemas", [])]
         venc = metricas.vencimentos_proximo_trimestre(b)
@@ -81,7 +85,7 @@ def pagina():
                     if prop and prop.get("tipo") in OPERACOES_SUPORTADAS:
                         html(tabela_impacto(b, prop))
                         st.caption("Se o comitê não decidir, o pedido expira no fechamento do trimestre.")
-                        if c.diretor:
+                        if c.diretor and c.fase == "andamento":
                             origem = f"evento:{ev['id']}"
                             ja = any(p["origem"] == origem for p in c.reuniao["propostas"])
                             if ja:

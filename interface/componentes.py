@@ -7,7 +7,7 @@ import streamlit as st
 
 from motor.formato import num, pct, sinal
 
-from .estado import Ctx, ano_tri
+from .estado import Ctx, ano_tri, data_br
 from .tema import CORES, INDEXADOR
 from .telas import POR_CHAVE, Tela, aberta, pronta, reuniao_que_abre
 
@@ -73,18 +73,35 @@ def painel(rotulo: str, corpo: str, extra_estilo: str = "") -> str:
     return f'<div class="pn" style="{extra_estilo}"><p class="h" style="margin-bottom:10px">{esc(rotulo)}</p>{corpo}</div>'
 
 
+FASE_CHIP = {"pronta": ("PRONTA", "#5AA9FF", "#06213D"), "andamento": ("AO VIVO", "#3CC48F", "#05281B"),
+             "fechada": ("ENCERRADA", "#3A4453", "#E7EAF0")}
+
+
+def faixa_ensaio() -> None:
+    html("""<div style="background:#2A1F47;border:1px solid #6B55B8;color:#DCD2FF;border-radius:6px;padding:8px 14px;
+    margin:0 0 10px;font-size:13px;display:flex;gap:10px;align-items:center"><strong style="letter-spacing:.08em">ENSAIO</strong>
+    <span>Nada do que você fizer aqui é salvo. A turma continua vendo o banco de verdade. Para sair, use o Painel do diretor.</span></div>""")
+
+
 def cabecalho(c: Ctx) -> None:
-    """Faixa do topo: temporada, reunião, CDI, nível e o modo de acesso."""
+    """Faixa do topo: temporada, reunião, fase, CDI, nível e o modo de acesso."""
+    if c.ensaio:
+        faixa_ensaio()
     esquerda, direita = st.columns([6, 2.2], vertical_alignment="center")
     if c.encerrada:
         reuniao = f"Temporada encerrada · T{c.trimestre}"
+        fase = ""
     else:
         reuniao = f"R{c.n} · {ano_tri(c.n)}"
+        nome, fundo, texto = FASE_CHIP[c.fase]
+        data = data_br(c.rot.get("data")) if c.fase == "pronta" else ""
+        fase = (f'<span class="ch" style="background:{fundo};color:{texto};letter-spacing:.06em">{nome}'
+                f'{" · " + esc(data) if data else ""}</span>')
     nivel_txt = {0: "o banco básico", 1: "mercado e LFT", 2: "risco e liquidez", 3: "títulos e curva",
                  4: "DI futuro"}.get(c.nivel, "")
     with esquerda:
         html(f"""<div class="topo"><span><span class="h">Temporada 1</span>&nbsp;&nbsp;<strong class="m" style="font-size:14px">{reuniao}</strong></span>
-        <span class="m"><span class="q">CDI</span> {pct(c.banco.cdi)}</span>
+        {fase}<span class="m"><span class="q">CDI</span> {pct(c.banco.cdi)}</span>
         <span style="color:#F2A93B;font-weight:600">NÍVEL {c.nivel} · {nivel_txt}</span></div>""")
     with direita:
         if c.modo == "diretor":
@@ -101,18 +118,49 @@ def cabecalho(c: Ctx) -> None:
     html('<div style="border-bottom:1px solid #222A35;margin:6px 0 14px"></div>')
 
 
+def acao(fn, *args, sucesso: str | None = None, **kwargs):
+    """Roda uma ação da temporada/roteiro; mostra o erro em português em vez de quebrar a tela."""
+    from motor.roteiro import ErroRoteiro
+    from motor.simulacao import ErroOperacao
+    from motor.temporada import ErroTemporada
+
+    try:
+        r = fn(*args, **kwargs)
+    except ErroRoteiro as e:
+        st.error(str(e) + ("\n\n" + "\n".join(f"- {x}" for x in e.erros) if len(e.erros) > 1 or str(e) not in e.erros else ""))
+        return None
+    except (ErroTemporada, ErroOperacao) as e:
+        st.error(str(e))
+        return None
+    if sucesso:
+        st.session_state["_aviso"] = sucesso
+    return r if r is not None else True
+
+
+def aviso_pendente() -> None:
+    """Mostra a mensagem deixada pela última ação (sobrevive ao st.rerun)."""
+    msg = st.session_state.pop("_aviso", None)
+    if msg:
+        st.success(msg)
+
+
 def faixa_temporada(c: Ctx) -> None:
     cel = []
     cdis = {s["trimestre"]: s.get("cdi") for s in c.snaps if s["trimestre"] > 0}
     for r in c.cfg.reunioes:
         k = r["numero"]
         if k in cdis:
-            cel.append(f'<div class="m" style="background:#1A212C;color:#9AA4B2">R{k}<br>{num(cdis[k] * 100, 1)}%</div>')
+            cel.append(f'<div class="m" style="background:#1A212C;color:#9AA4B2">R{k}<span class="f2"><br>{num(cdis[k] * 100, 1)}%</span></div>')
         elif k == c.n:
-            cel.append(f'<div class="m" style="background:#F2A93B;color:#14100A;font-weight:600">R{k}<br>agora</div>')
+            rot_ = "agora" if c.fase == "andamento" else "próxima"
+            cel.append(f'<div class="m" style="background:#F2A93B;color:#14100A;font-weight:600">R{k}<span class="f2"><br>{rot_}</span></div>')
         else:
-            cel.append(f'<div class="m" style="border:1px dashed #2E3846;color:#6E7887">R{k}<br>—</div>')
-    html(painel("Temporada 1 · 12 reuniões = 3 anos simulados", '<div class="faixa">' + "".join(cel) + "</div>"))
+            cel.append(f'<div class="m" style="border:1px dashed #2E3846;color:#6E7887">R{k}<span class="f2"><br>—</span></div>')
+    total = len(c.cfg.reunioes)
+    anos = total / 4
+    anos_txt = f"{num(anos, 0 if anos.is_integer() else 1)} ano{'s' if anos != 1 else ''}"
+    html(painel(f"Temporada 1 · {total} reuniões = {anos_txt} simulados",
+                f'<div class="faixa" style="grid-template-columns:repeat({total},minmax(0,1fr))">' + "".join(cel) + "</div>"))
 
 
 def barra(frac: float, cor: str, marca: float | None = None, altura: int = 8) -> str:
@@ -174,6 +222,6 @@ def fmt_mi(x: float, casas: int = 2) -> str:
     return num(x, casas)
 
 
-__all__ = ["html", "chip", "chip_indexador", "titulo", "kpi", "kpis", "tabela", "painel", "cabecalho",
+__all__ = ["acao", "aviso_pendente", "faixa_ensaio", "html", "chip", "chip_indexador", "titulo", "kpi", "kpis", "tabela", "painel", "cabecalho",
            "faixa_temporada", "barra", "bloqueada", "em_construcao", "so_diretor", "guarda", "esc",
            "num", "pct", "sinal", "CORES"]

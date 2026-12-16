@@ -5,8 +5,8 @@ Rodar:  streamlit run app.py
 import streamlit as st
 
 from interface import estado, menu, navegacao, tema
-from interface.paginas import (balanco, comite, diretor, entrada, equipe, eventos, fechamento, historico,
-                               operacoes, outras, resultado, visao)
+from interface.paginas import (balanco, comite, diario, diretor, editor, entrada, equipe, eventos, fechamento,
+                               fichas, historico, operacoes, outras, resultado, visao)
 from interface.telas import TELAS
 
 st.set_page_config(page_title="Asset Liability Management", page_icon=":material/account_balance:",
@@ -16,8 +16,8 @@ tema.aplicar()
 FUNCOES = {
     "visao": visao.pagina, "balanco": balanco.pagina, "resultado": resultado.pagina,
     "eventos": eventos.pagina, "operacoes": operacoes.pagina, "comite": comite.pagina,
-    "fechamento": fechamento.pagina, "historico": historico.pagina,
-    "diretor": diretor.pagina, "equipe": equipe.pagina,
+    "fechamento": fechamento.pagina, "historico": historico.pagina, "fichas": fichas.pagina,
+    "diretor": diretor.pagina, "equipe": equipe.pagina, "roteiro": editor.pagina, "diario": diario.pagina,
 }
 
 paginas = {

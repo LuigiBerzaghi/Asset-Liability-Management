@@ -3,7 +3,9 @@
 Simulação de uma mesa de ALM para a célula de Asset Management da PUC Finance.
 Um banco fictício de R$ 100 milhões, uma reunião por semana, um trimestre do banco por reunião.
 
-Esta é a **entrega 1 (nível 0)**: tudo o que a R1 precisa.
+Esta versão traz a **entrega 1 (nível 0)** e o **ciclo da temporada**: botão de avançar,
+liberação de nível na aula, roteiro editável com versões, ajustes de imprevisto, diário do diretor,
+simulação da temporada, modo ensaio e armazenamento online no Supabase.
 
 ## Como rodar
 
@@ -37,16 +39,44 @@ Arquivos do motor:
 - `simulacao.py`: aplicar operações e rodar um trimestre.
 - `metricas.py`: números das telas (spread, margem prevista, liquidez, ROE, antes × depois).
 - `rodada.py`: reunião em andamento, propostas, votação e fechamento.
-- `armazenamento.py`: um JSON por trimestre fechado em `dados/temporada-1/`, o que permite voltar uma rodada.
+- `temporada.py`: em que reunião estamos e em que fase (pronta, ao vivo, encerrada); avançar, desfazer, liberar novidade, reabrir.
+- `roteiro.py`: versões do roteiro editadas no app, edição das reuniões futuras, ajustes e diário do diretor.
+- `simulador.py`: roda o que falta da temporada com três perfis de turma e aponta problemas.
+- `armazenamento.py`: documentos JSON (um por trimestre fechado, a reunião, o estado, as versões do roteiro, o diário),
+  em arquivos locais ou no Supabase.
 - `configuracao.py`: lê e confere os YAML (erros impedem jogar; avisos aparecem no Painel do diretor).
 
-## Telas desta entrega
+## Como a temporada anda
+
+Cada reunião passa por três fases, e o Painel do diretor tem um botão principal que leva de uma à outra:
+
+1. **Pronta**: a turma vê só o número e a data da reunião, a ficha da anterior e o banco como terminou.
+2. **Ao vivo** (Começar): abertura, aula e comitê. Nas reuniões que abrem nível (R3, R5, R7, R9),
+   as operações e telas novas só aparecem quando o diretor clica em **Liberar novidade**, depois da dor e da pergunta.
+3. **Encerrada**: o trimestre rodou no último passo do comitê; o resultado fica visível.
+
+**Avançar para a próxima** prepara a reunião seguinte (com prévia do que muda) e pode ser desfeito
+enquanto a próxima reunião não começar. Erros de voto se corrigem com **Reabrir**, que desfaz o fechamento.
+
+### Imprevistos
+
+- **Ajustar** (Painel do diretor): trocar, adiar ou tirar um evento; evento extra escrito na hora
+  (saque, calote, pedido de crédito, concorrência); ajustar CDI, Copom e Focus; marcar a data; fechar sem decisões.
+- **Editor do roteiro**: reescrever qualquer reunião que ainda não aconteceu, mudar o caminho dos juros,
+  inserir, juntar, remover ou trocar reuniões de lugar. Cada mudança vira uma versão (com motivo) e dá para voltar.
+  Ao salvar, o app simula o que falta a partir do banco de hoje e avisa se o banco quebra ou se a dor some.
+- **Diário do diretor**: tudo o que foi ajustado, quando e por quê.
+- **Modo ensaio**: uma cópia do banco para testar a próxima reunião sem salvar nada; a turma não vê.
+
+O `config/roteiro.yaml` é a versão 0 e nunca é alterado pelo app.
+
+## Telas
 
 Entrada, Visão geral, Balanço, Resultado, Eventos, Central de operações (crédito e taxa dos depósitos),
-Comitê da semana (pauta das 5 perguntas, votação, revelação), Fechamento do trimestre,
-Histórico de decisões, Painel do diretor (versão mínima) e Equipe (presença).
+Comitê da semana, Fechamento do trimestre, Histórico de decisões, Fichas das reuniões,
+Painel do diretor, Editor do roteiro, Diário do diretor e Equipe (presença).
 
-As outras telas do plano já aparecem no menu com cadeado e a reunião em que abrem.
+As outras telas do plano aparecem no menu com cadeado e a reunião em que abrem.
 Quando o nível libera uma tela que ainda não foi feita, ela avisa "em construção".
 
 ## Regras e simplificações da simulação
@@ -58,12 +88,27 @@ Quando o nível libera uma tela que ainda não foi feita, ela avisa "em constru�
 - Saques automáticos: para cada ponto de CDI que a concorrência paga a mais, saem 0,4% dos depósitos no trimestre.
 - Calote só como evento. Sem compulsório e sem Basileia completa no 1º semestre.
 - Taxa dos depósitos como decisão do nível 0: proposta no plano de telas, ainda a confirmar.
+- Linha de emergência: se o caixa ficar negativo, o banco resgata a interbancária e, se faltar, toma um
+  empréstimo a CDI + 4% a.a., devolvido sozinho quando sobra caixa acima de 5% dos depósitos (hipótese a validar).
 
-## Hospedagem
+## Hospedagem (Streamlit Community Cloud + Supabase)
 
-Esta versão grava o estado em disco. A hospedagem gratuita do Streamlit não guarda arquivos entre reinícios,
-então, para pôr online, troque `motor/armazenamento.py` por uma versão que grave num banco de dados
-gratuito (os métodos continuam os mesmos).
+O Streamlit Cloud apaga os arquivos quando o app reinicia. Para o estado sobreviver, use o Supabase (gratuito):
+
+1. Crie um projeto em supabase.com.
+2. No **SQL Editor**, rode o arquivo `supabase/esquema.sql` (cria a tabela `alm_docs`).
+3. Em **Project Settings → API**, copie a **Project URL** e a chave **service_role** (secreta).
+4. No Streamlit Cloud, em **Manage app → Settings → Secrets**, cole:
+
+```toml
+senha_diretor = "uma-senha-sua"
+supabase_url = "https://SEU-PROJETO.supabase.co"
+supabase_key = "a-chave-service_role"
+partida = "temporada-1"
+```
+
+Sem `supabase_url` e `supabase_key`, o app grava em arquivos locais (bom para testar no computador).
+O Painel do diretor mostra onde o estado está sendo salvo e tem um botão para exportar a temporada inteira em JSON.
 
 ## Próximas entregas
 

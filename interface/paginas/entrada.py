@@ -4,12 +4,20 @@ import hmac
 import streamlit as st
 
 from ..componentes import html
-from ..estado import ctx, senha_diretor
+from ..estado import ctx, data_br, senha_diretor
 
 
 def pagina():
     c = ctx()
-    prox = f"Próxima reunião: R{c.n}" if not c.encerrada else "Temporada encerrada"
+    if c.encerrada:
+        prox = "Temporada encerrada"
+    elif c.fase == "andamento":
+        prox = f"R{c.n} ao vivo agora"
+    elif c.fase == "fechada":
+        prox = f"R{c.n} encerrada"
+    else:
+        data = data_br(c.rot.get("data"))
+        prox = f"Próxima reunião: R{c.n}" + (f" · {data}" if data else "")
     esq, dir_ = st.columns([1.1, 1], gap="large", vertical_alignment="center")
     with esq:
         html(f"""<div style="padding:60px 0 0">

@@ -81,6 +81,11 @@ def pagina():
     if c.encerrada:
         titulo("Central de operações", "A temporada acabou.")
         return
+    if c.fase != "andamento":
+        msg = (f"A R{c.n} ainda não começou. Comece a reunião no Painel do diretor para montar propostas."
+               if c.fase == "pronta" else f"A R{c.n} foi encerrada. As propostas da próxima reunião entram depois de avançar.")
+        titulo("Central de operações", msg)
+        return
     titulo("Central de operações", "A equipe vê o impacto antes de votar; nada executa sem votação",
            f'<span class="m">{len(c.reuniao["propostas"])} proposta(s) na mesa da R{c.n}</span>')
     esq, dir_ = st.columns([1, 1.6], gap="medium")
